@@ -328,6 +328,7 @@ async function handleValidationAndAction(events, actionCallback) {
         return true;
     } catch (error) {
         console.error(error);
+        showErrorMessage(error.message || 'Die ICS-Datei konnte nicht erstellt werden.');
         return false;
     }
 }

@@ -7,7 +7,7 @@ import { getTimezoneBlock } from './timezoneHelper.js';
 /**
  * Generiert die RRULE gemäß RFC 5545
  */
-const generateRRule = (repeatType, repeatInterval, repeatUntil, weekdays, monthType, monthDay, weekNumber, weekDay) => {
+const generateRRule = (repeatType, repeatInterval, repeatUntil, weekdays, monthType, monthDay, weekNumber, weekDay, allDay, timeZone) => {
     if (!repeatType || repeatType === 'none') return '';
 
     try {
@@ -21,6 +21,10 @@ const generateRRule = (repeatType, repeatInterval, repeatUntil, weekdays, monthT
         
         rrule += `FREQ=${freq}`;
 
+        if (repeatInterval && (!/^\d+$/.test(String(repeatInterval)) || Number(repeatInterval) < 1)) {
+            throw new Error('Das Wiederholungsintervall muss eine positive ganze Zahl sein.');
+        }
+
         // Füge Intervall hinzu
         if (repeatInterval && repeatInterval > 1) {
             rrule += `;INTERVAL=${repeatInterval}`;
@@ -28,7 +32,25 @@ const generateRRule = (repeatType, repeatInterval, repeatUntil, weekdays, monthT
 
         // Füge Enddatum hinzu
         if (repeatUntil) {
-            rrule += `;UNTIL=${formatDate(repeatUntil)}`;
+            let until = repeatUntil.replace(/-/g, '');
+            if (!allDay) {
+                until += 'T235959';
+                if (timeZone !== 'floating') {
+                    const target = Date.parse(`${repeatUntil}T23:59:59Z`);
+                    let instant = target;
+                    const formatter = new Intl.DateTimeFormat('sv-SE', {
+                        timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+                        hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
+                    });
+                    for (let attempt = 0; attempt < 3; attempt++) {
+                        const parts = Object.fromEntries(formatter.formatToParts(new Date(instant)).map(part => [part.type, part.value]));
+                        const wallTime = Date.parse(`${parts.year}-${parts.month}-${parts.day}T${parts.hour}:${parts.minute}:${parts.second}Z`);
+                        instant += target - wallTime;
+                    }
+                    until = new Date(instant).toISOString().replace(/[-:]/g, '').replace('.000', '');
+                }
+            }
+            rrule += `;UNTIL=${until}`;
         }
 
         // Füge Wochentage für wöchentliche Wiederholung hinzu
@@ -51,8 +73,7 @@ const generateRRule = (repeatType, repeatInterval, repeatUntil, weekdays, monthT
 
         return rrule;
     } catch (error) {
-        console.error('Error generating RRULE:', error);
-        return '';
+        throw new Error('Wiederholungsregel konnte nicht erstellt werden: ' + error.message);
     }
 };
 
@@ -147,11 +168,11 @@ export async function createICSCalendar(events) {
             if (allDay) {
                 icsContent += `DTSTART;VALUE=DATE:${startDate.replace(/-/g, '')}\r\n`;
                 // Folgetag des Enddatums berechnen (DTEND ist exklusiv)
-                const end = new Date(endDate);
-                const nextDay = new Date(end.getTime() + 24 * 60 * 60 * 1000);
-                const yyyy = nextDay.getFullYear();
-                const mm = String(nextDay.getMonth() + 1).padStart(2, '0');
-                const dd = String(nextDay.getDate()).padStart(2, '0');
+                const nextDay = new Date(endDate + 'T00:00:00Z');
+                nextDay.setUTCDate(nextDay.getUTCDate() + 1);
+                const yyyy = nextDay.getUTCFullYear();
+                const mm = String(nextDay.getUTCMonth() + 1).padStart(2, '0');
+                const dd = String(nextDay.getUTCDate()).padStart(2, '0');
                 icsContent += `DTEND;VALUE=DATE:${yyyy}${mm}${dd}\r\n`;
             } else {
                 if (timeZone === 'floating') {
@@ -196,7 +217,10 @@ export async function createICSCalendar(events) {
                 const weekNumber = event.querySelector('.monthlyType')?.value === 'BYDAY' ? event.querySelector('.monthlyWeekNumber')?.value : undefined;
                 const weekDay = event.querySelector('.monthlyType')?.value === 'BYDAY' ? event.querySelector('.monthlyWeekDay')?.value : undefined;
                 const monthDay = event.querySelector('.monthlyType')?.value === 'BYMONTHDAY' ? event.querySelector('.monthlyMonthDay')?.value : undefined;
-                const rrule = generateRRule(repeatType, repeatInterval, repeatUntil, weekdays, monthType, monthDay, weekNumber, weekDay);
+                const repeatEndChoice = event.querySelector('.repeatEndType:checked')?.value;
+                if (repeatEndChoice === 'until' && !repeatUntil) throw new Error('Bitte ein Enddatum für die Wiederholung auswählen.');
+                const until = repeatEndChoice === 'never' ? '' : repeatUntil;
+                const rrule = generateRRule(repeatType, repeatInterval, until, weekdays, monthType, monthDay, weekNumber, weekDay, allDay, timeZone);
                 if (rrule) icsContent += `${rrule}\r\n`;
             }
             

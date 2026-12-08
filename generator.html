@@ -72,6 +72,15 @@
             <input type="file" id="icsFileInput" accept=".ics" style="display:none;" />
         </div>
 
+        <aside class="alert alert-secondary mb-3" aria-label="Lokaler Entwurf">
+            <p class="small mb-1">Ihre Eingaben werden automatisch nur in diesem Browser gespeichert – auch auf gemeinsam genutzten Geräten. Sie können den Entwurf jederzeit löschen.</p>
+            <p id="draftStatus" role="status" class="small mb-2">Noch kein Entwurf gespeichert.</p>
+            <span id="draftRecovery" hidden>
+                <button id="restoreDraft" type="button" class="btn btn-primary btn-sm">Entwurf wiederherstellen</button>
+            </span>
+            <button id="clearDraft" type="button" class="btn btn-outline-secondary btn-sm">Entwurf löschen</button>
+        </aside>
+
         <div id="eventsContainer" role="region" aria-label="Termine">
             <div class="card mb-4">
                 <div class="card-body">

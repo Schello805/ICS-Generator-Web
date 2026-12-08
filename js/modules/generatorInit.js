@@ -1,6 +1,7 @@
 import { initializeEventHandlers } from './eventHandlers.js';
 import { initializeDateTimeFields } from './dateTimeManager.js';
 import { duplicateEvent } from './eventManager.js';
+import { initializeDrafts } from './drafts.js';
 
 /**
  * Initialisiert alle Event-Handler und UI-Elemente für den Generator
@@ -54,5 +55,6 @@ export function initializeGenerator() {
         }
 
         loadImportedICSEvents();
+        initializeDrafts();
     });
 }

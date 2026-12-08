@@ -4,7 +4,7 @@
  * Ermöglicht vollständige Offline-Nutzung (PWA)
  */
 
-const CACHE_NAME = 'ics-tools-v2.15-security-1';
+const CACHE_NAME = 'ics-tools-v2.15-drafts-validation-1';
 
 // Liste aller Kernressourcen für die Offline-Funktionalität
 const PRECACHE_ASSETS = [
@@ -38,6 +38,8 @@ const PRECACHE_ASSETS = [
     './js/modules/icsGenerator.js',
     './js/modules/icsImport.js',
     './js/modules/icsValidator.js',
+    './js/modules/icsValidationCore.js',
+    './js/modules/drafts.js',
     './js/modules/timezoneHelper.js',
     './js/modules/validatorHandlers.js',
     'https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css',

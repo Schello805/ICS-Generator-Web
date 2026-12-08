@@ -11,11 +11,30 @@ Live-Version: https://ics-generator.de
 - Export als standardkonforme ICS-Datei
 - Unterstützung für Online-Meetings und Dateianhänge
 - Datenschutzfreundlich: Alle Daten bleiben im Browser
+- Automatische lokale Entwürfe mit Wiederherstellung und Löschfunktion
 
 ### ICS Validator
 - Überprüfung von ICS-Dateien auf RFC 5545 Konformität
 - Detaillierte Fehleranalyse und Warnungen
 - Unterstützung für Outlook/Google Kalender Besonderheiten
+- Prüft Pflichtfelder je Komponente, Verschachtelung, tatsächliche Kalenderdaten, Start-/Enddatum, Wiederholungsregeln, Alarme und eingebettete Zeitzonen
+- Reparierte Dateien werden vor dem Download erneut validiert; verbleibende Fehler verhindern den Export
+
+Die Prüfung deckt zentrale Regeln aus RFC 5545 ab, ist aber keine vollständige Zertifizierung sämtlicher Erweiterungen. Wiederholungen werden nicht vollständig expandiert; benutzerdefinierte Zeitzonen werden strukturell geprüft. Unbekannte Komponenten und noch nicht vollständig unterstützte Werte werden als Hinweise angezeigt.
+
+### Lokale Entwürfe
+Eingaben im Generator werden nach Änderungen automatisch im Local Storage des Browsers gesichert. Nach erneutem Öffnen können Sie den Entwurf ausdrücklich wiederherstellen oder löschen. Es werden keine Termindaten an den Server geschickt. Der Entwurf bleibt nach dem Schließen des Browsers erhalten; auf gemeinsam genutzten Geräten nach der Arbeit „Entwurf löschen“ verwenden. Ausgewählte lokale Dateien werden nicht mitgespeichert. Bei gesperrtem oder vollem Speicher bleibt der Generator nutzbar und zeigt einen Hinweis.
+
+### Automatische Tests
+```bash
+npm ci
+npm test
+npx playwright install chromium webkit
+npm run test:e2e
+```
+Die Browser-Tests prüfen Erstellen, Vorschau, Download, Validierung und Wiederimport, außerdem Entwurfs-Wiederherstellung und Reparaturen. Sie laufen mit Chromium und WebKit, jeweils als Desktop und in einer mobilen Ansicht, mit abweichender Browser-Zeitzone. CDN-JavaScript und Bootstrap-CSS kommen dabei unverändert aus den versionierten Entwicklungsabhängigkeiten; Tracking wird nicht geladen. Der Service Worker ist für diese Funktionstests deaktiviert. Native iOS-Dateidialoge und echte Geräte sind dadurch nicht getestet.
+
+GitHub Actions führt Unit-, PHP- und Browser-Tests bei Pushes auf `main` und bei Pull Requests aus. Bei Browser-Fehlern werden HTML-Report und Traces für sieben Tage als Artefakte gespeichert. Lokal öffnet `npx playwright show-report` den letzten Bericht.
 
 ## Setup & Deployment
 
@@ -79,6 +98,12 @@ Damit das Feedback-Formular Emails versenden kann, werden auf dem Server benöti
 - Tests: `npm test` und mit installiertem PHP `php test/feedback.test.php`. GitHub Actions führt beide Prüfungen aus. Automatische Tests versenden keine E-Mails.
 
 ## Changelog
+
+### Update (2026-12-08)
+- Validator: Komponentenstruktur, Pflichtfelder, Datum/Zeit, RRULE, VALARM und VTIMEZONE werden genauer geprüft. Automatische Reparatur exportiert erst nach erfolgreicher erneuter Prüfung.
+- Generator: Lokale Entwürfe mit Wiederherstellung, Löschfunktion und Hinweisen bei Speicherproblemen.
+- Export/Import: Wiederholungsende erhält den passenden DATE-/DATE-TIME-/UTC-Typ. UTC- und Floating-Zeiten sowie exklusive Ganztags-Enddaten bleiben beim Wiederimport korrekt erhalten; gefaltete Inhaltszeilen werden unterstützt.
+- Tests: Browser-Abläufe unter Chromium und WebKit (Desktop/mobil) sowie zusätzliche Unit-Tests; GitHub-Workflow um Browser-Prüfungen und Fehlerberichte erweitert.
 
 ### Sicherheitsupdate (2026-10-23)
 - Sicherheitskorrekturen für ICS-Import, Vorschau und Validierung (XSS), Feedback-Header, Versandlimits, Dateigrößen und Skript-Richtlinien; Regressionstests ergänzt.

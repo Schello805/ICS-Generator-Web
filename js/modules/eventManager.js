@@ -191,7 +191,7 @@ function copyRepeatSettings(sourceForm, targetForm) {
  * Aktualisiert die Nummerierung aller Events
  */
 function updateEventNumbers() {
-    const events = document.querySelectorAll('.card');
+    const events = document.querySelectorAll('#eventsContainer > .card');
     events.forEach((event, index) => {
         // Aktualisiere die Überschrift
         const title = event.querySelector('.card-title');
@@ -206,6 +206,7 @@ function updateEventNumbers() {
         }
 
         // Aktualisiere die IDs und Labels der Formularelemente
+        if (!form) return;
         const inputs = form.querySelectorAll('input, select, textarea');
         inputs.forEach(input => {
             if (input.id) {

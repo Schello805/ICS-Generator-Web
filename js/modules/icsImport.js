@@ -1,6 +1,7 @@
 // ICS Import Module für Modal in generator.html
 import { validateICS } from './icsValidator.js';
 import { escapeHTML, assertICSFileSize } from './security.js';
+import { parseContentLine } from './icsValidationCore.js';
 import { duplicateEvent } from './eventManager.js';
 import { toggleDateTimeFields } from './dateTimeManager.js';
 
@@ -8,13 +9,7 @@ let parsedEvents = [];
 
 function unescapeICSText(value) {
     if (value === undefined || value === null) return value;
-    const str = String(value);
-    return str
-        .replace(/\\\\n/g, '\n')
-        .replace(/\\n/g, '\n')
-        .replace(/\\\\,/g, ',')
-        .replace(/\\;/g, ';')
-        .replace(/\\\\/g, '\\');
+    return String(value).replace(/\\([nN,;\\])/g, (match, character) => /[nN]/.test(character) ? '\n' : character);
 }
 
 function parseTriggerDurationMinutes(rawValue) {
@@ -36,13 +31,14 @@ function parseTriggerDurationMinutes(rawValue) {
     return totalMinutes;
 }
 
-function parseICSEvents(icsContent) {
+export function parseICSEvents(icsContent) {
     const events = [];
-    const veventRegex = /BEGIN:VEVENT([\s\S]*?)END:VEVENT/g;
+    const unfolded = icsContent.replace(/\r\n|\r/g, '\n').replace(/\n[ \t]/g, '');
+    const veventRegex = /BEGIN:VEVENT([\s\S]*?)END:VEVENT/gi;
     let match;
-    while ((match = veventRegex.exec(icsContent)) !== null) {
+    while ((match = veventRegex.exec(unfolded)) !== null) {
         const eventBlock = match[1];
-        const event = {};
+        const event = Object.create(null);
         let inAlarm = false;
         eventBlock.split(/\r?\n/).forEach(line => {
             const trimmed = line.trim();
@@ -60,39 +56,26 @@ function parseICSEvents(icsContent) {
                 }
                 return;
             }
-            if (!trimmed.includes(':')) return;
-            const idx = trimmed.indexOf(':');
-            let key = trimmed.substring(0, idx).trim().toUpperCase();
-            let value = trimmed.substring(idx + 1).trim();
-
-            if (trimmed.startsWith('DTSTART')) {
-                if (trimmed.includes('TZID=')) {
-                    const m = trimmed.match(/TZID=([^;:]+)/i);
-                    if (m) event['TZID'] = m[1].trim();
-                } else if (value.endsWith('Z')) {
-                    event['TZID'] = 'UTC';
-                }
+            const property = parseContentLine(line);
+            if (!property) return;
+            if (property.name === 'DTSTART' && property.params.VALUE?.toUpperCase() !== 'DATE') {
+                event.TZID = property.params.TZID || (property.value.endsWith('Z') ? 'UTC' : 'floating');
             }
-
-            // Entferne Value-Parameter (z.B. DTSTART;VALUE=DATE → DTSTART)
-            if (key.includes(';')) key = key.split(';')[0];
-            event[key] = value;
+            event[property.name] = property.value;
         });
         events.push(event);
     }
     return events;
 }
 
-function parseICSDateTime(dt) {
+export function parseICSDateTime(dt) {
     // Unterstützt Formate wie 20250503T110000Z (UTC), 20250503T110000 (lokal) oder 20250504 (reines Datum)
-    let isUTC = false;
     let datePart = dt;
     // Value-Parameter entfernen (z.B. DTSTART;VALUE=DATE:20250504 → 20250504)
     if (datePart.includes(':')) {
         datePart = datePart.substring(datePart.indexOf(':') + 1);
     }
     if (datePart.endsWith('Z')) {
-        isUTC = true;
         datePart = datePart.slice(0, -1);
     }
     // Split in Datum und Zeit
@@ -101,20 +84,32 @@ function parseICSDateTime(dt) {
     if (datePart.length >= 15) {
         let hour = parseInt(datePart.substring(9, 11), 10);
         let minute = parseInt(datePart.substring(11, 13), 10);
-        // Wenn UTC, in lokale Zeit umrechnen
-        if (isUTC) {
-            const d = new Date(Date.UTC(
-                parseInt(date.substring(0, 4)),
-                parseInt(date.substring(4, 6)) - 1,
-                parseInt(date.substring(6, 8)),
-                hour, minute
-            ));
-            hour = d.getHours();
-            minute = d.getMinutes();
-        }
         time = (hour < 10 ? '0' : '') + hour + ':' + (minute < 10 ? '0' : '') + minute;
     }
     return { date, time };
+}
+
+export function getDisplayEndDate(eventObj) {
+    if (!eventObj.DTSTART) return '';
+    const start = parseICSDateTime(eventObj.DTSTART);
+    if (!eventObj.DTEND) return start.date.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
+    const end = parseICSDateTime(eventObj.DTEND);
+    const isoDate = end.date.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
+    if (start.time) return isoDate;
+    const date = new Date(isoDate + 'T00:00:00Z');
+    date.setUTCDate(date.getUTCDate() - 1);
+    return date.toISOString().slice(0, 10);
+}
+
+export function getDisplayUntilDate(until, timeZone) {
+    const date = until.substring(0, 8).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
+    if (!until.endsWith('Z') || !timeZone || ['UTC', 'floating'].includes(timeZone)) return date;
+    try {
+        const time = until.slice(9, 15).replace(/(\d{2})(\d{2})(\d{2})/, '$1:$2:$3');
+        return new Intl.DateTimeFormat('sv-SE', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(date + 'T' + time + 'Z'));
+    } catch (error) {
+        return date;
+    }
 }
 
 function computeCustom9amDayBeforeMinutes(eventObj) {
@@ -329,9 +324,9 @@ function importEventsToUI() {
         // --- Ab hier deine bestehende Mapping-Logik ---
 
         // Standard-Felder
-        if (eventObj['SUMMARY'] && form.querySelector('.summary')) form.querySelector('.summary').value = eventObj['SUMMARY'];
+        if (eventObj['SUMMARY'] && form.querySelector('.summary')) form.querySelector('.summary').value = unescapeICSText(eventObj['SUMMARY']);
         if (eventObj['DESCRIPTION'] && form.querySelector('.description')) form.querySelector('.description').value = unescapeICSText(eventObj['DESCRIPTION']);
-        if (eventObj['LOCATION'] && form.querySelector('.location')) form.querySelector('.location').value = eventObj['LOCATION'];
+        if (eventObj['LOCATION'] && form.querySelector('.location')) form.querySelector('.location').value = unescapeICSText(eventObj['LOCATION']);
 
         // DTSTART und DTEND aufteilen in Datum und Uhrzeit, Zeitzone berücksichtigen
         if (eventObj['DTSTART']) {
@@ -347,7 +342,7 @@ function importEventsToUI() {
         }
         if (eventObj['DTEND']) {
             const dt = parseICSDateTime(eventObj['DTEND']);
-            if (form.querySelector('.endDate')) form.querySelector('.endDate').value = dt.date.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
+            if (form.querySelector('.endDate')) form.querySelector('.endDate').value = getDisplayEndDate(eventObj);
             if (form.querySelector('.endTime')) form.querySelector('.endTime').value = dt.time || '';
         }
         // Erweiterte Felder
@@ -389,7 +384,7 @@ function importEventsToUI() {
                 });
                 if (form.querySelector('.repeatUntil')) {
                     // UNTIL: JJJJMMTTHHMMSSZ oder JJJJMMTT
-                    const untilDate = until.substring(0, 8).replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3');
+                    const untilDate = getDisplayUntilDate(until, eventObj.TZID);
                     form.querySelector('.repeatUntil').value = untilDate;
                 }
             }
@@ -497,12 +492,12 @@ function importEventsToUI() {
                 <b>Event ${idx + 1}</b>:
                 <ul class="mb-1">`;
             // Prüfe relevante Felder
-            html += checkFieldMapping(form, '.summary', eventObj['SUMMARY'], 'SUMMARY');
+            html += checkFieldMapping(form, '.summary', unescapeICSText(eventObj['SUMMARY']), 'SUMMARY');
             html += checkFieldMapping(form, '.description', unescapeICSText(eventObj['DESCRIPTION']), 'DESCRIPTION');
-            html += checkFieldMapping(form, '.location', eventObj['LOCATION'], 'LOCATION');
+            html += checkFieldMapping(form, '.location', unescapeICSText(eventObj['LOCATION']), 'LOCATION');
             html += checkFieldMapping(form, '.startDate', eventObj['DTSTART'] ? parseICSDateTime(eventObj['DTSTART']).date.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3') : '', 'DTSTART (Datum)');
             html += checkFieldMapping(form, '.startTime', eventObj['DTSTART'] ? parseICSDateTime(eventObj['DTSTART']).time : '', 'DTSTART (Zeit)');
-            html += checkFieldMapping(form, '.endDate', eventObj['DTEND'] ? parseICSDateTime(eventObj['DTEND']).date.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3') : '', 'DTEND (Datum)');
+            html += checkFieldMapping(form, '.endDate', getDisplayEndDate(eventObj), 'DTEND (Datum im Formular)');
             html += checkFieldMapping(form, '.endTime', eventObj['DTEND'] ? parseICSDateTime(eventObj['DTEND']).time : '', 'DTEND (Zeit)');
             html += checkFieldMapping(form, '.url', eventObj['URL'], 'URL');
             html += checkFieldMapping(form, '.attachment', eventObj['ATTACH'], 'ATTACH');

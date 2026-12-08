@@ -105,7 +105,12 @@ function initializeTheme() {
     const html = document.documentElement;
 
     // Gespeichertes Theme oder System-Präferenz abrufen
-    const savedTheme = localStorage.getItem('theme');
+    let savedTheme;
+    try {
+        savedTheme = localStorage.getItem('theme');
+    } catch (error) {
+        console.info('Design-Einstellung kann nicht aus dem lokalen Speicher gelesen werden.');
+    }
     const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
     let currentTheme = savedTheme || (systemPrefersDark ? 'dark' : 'light');
@@ -122,7 +127,11 @@ function initializeTheme() {
     function setTheme(theme) {
         html.setAttribute('data-theme', theme);
         html.setAttribute('data-bs-theme', theme);
-        localStorage.setItem('theme', theme);
+        try {
+            localStorage.setItem('theme', theme);
+        } catch (error) {
+            console.info('Design-Einstellung wird nur für diese Sitzung übernommen.');
+        }
 
         // Icon aktualisieren
         if (theme === 'dark') {

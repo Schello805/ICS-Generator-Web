@@ -232,10 +232,55 @@ test('exportICSFile forceDownload skips share API and triggers download', async 
     assert.deepEqual(removedUrls, ['blob:test']);
 });
 
+for (const [allDay, timeZone, until] of [
+    [true, 'Europe/Berlin', '20270715'],
+    [false, 'Europe/Berlin', '20270715T215959Z'],
+    [false, 'America/New_York', '20270716T035959Z'],
+    [false, 'UTC', '20270715T235959Z'],
+    [false, 'floating', '20270715T235959']
+]) {
+    test(`generated recurrence has correctly typed UNTIL for ${timeZone}, allDay=${allDay}`, async () => {
+        const form = createEventForm({
+            '.summary': { value: 'Serie' }, '.startDate': { value: '2027-06-15' },
+            '.endDate': { value: '2027-06-15' }, '.allDay': { checked: allDay },
+            '.startTime': { value: '10:00' }, '.endTime': { value: '11:00' },
+            '.timeZone': { value: timeZone }, '.repeatType': { value: 'DAILY' },
+            '.repeatInterval': { value: '2' }, '.repeatUntil': { value: '2027-07-15' },
+            '.repeatEndType:checked': { value: 'until' }
+        });
+        const content = await generator.createICSCalendar([form]);
+        assert.ok(content.includes(`RRULE:FREQ=DAILY;INTERVAL=2;UNTIL=${until}\r\n`));
+    });
+}
+
+test('generator blocks semantically invalid event before export', async () => {
+    const form = createEventForm({
+        '.summary': { value: 'Falsche Reihenfolge' }, '.startDate': { value: '2027-06-15' },
+        '.endDate': { value: '2027-06-15' }, '.allDay': { checked: false },
+        '.startTime': { value: '11:00' }, '.endTime': { value: '10:00' }, '.timeZone': { value: 'UTC' }
+    });
+    await assert.rejects(generator.createICSCalendar([form]), /nach DTSTART/);
+});
+
+test('generator does not silently drop invalid recurrence inputs', async () => {
+    const fields = {
+        '.summary': { value: 'Serie' }, '.startDate': { value: '2027-06-15' },
+        '.endDate': { value: '2027-06-15' }, '.allDay': { checked: true },
+        '.repeatType': { value: 'DAILY' }, '.repeatInterval': { value: '-1' }
+    };
+    await assert.rejects(generator.createICSCalendar([createEventForm(fields)]), /positive ganze Zahl/);
+    fields['.repeatInterval'].value = '1';
+    fields['.repeatEndType:checked'] = { value: 'until' };
+    await assert.rejects(generator.createICSCalendar([createEventForm(fields)]), /Enddatum für die Wiederholung/);
+});
+
 function createEventForm(fields) {
     const attributes = new Map();
 
     return {
+        querySelectorAll() {
+            return [];
+        },
         querySelector(selector) {
             return fields[selector] ?? null;
         },
