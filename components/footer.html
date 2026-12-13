@@ -40,7 +40,7 @@
 	            <div class="col-md-4 text-center text-md-start">
                 <p class="small mb-0">&copy; 2026 Michael Schellenberger - <a href="#"
                         class="text-light text-decoration-underline" data-bs-toggle="modal"
-                        data-bs-target="#changelogModal" title="Änderungsprotokoll anzeigen">V2.15</a></p>
+                        data-bs-target="#changelogModal" title="Änderungsprotokoll anzeigen">V2.16</a></p>
 	            </div>
             <div class="col-md-4 text-center">
             </div>
@@ -71,6 +71,14 @@
                     <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
                 </div>
 	            <div class="modal-body">
+                    <h6 class="fw-bold">Version 2.16 (2026-12-13)</h6>
+                    <ul>
+                        <li>Validator: Genauere Prüfung von Komponenten, Pflichtfeldern, Datum, Wiederholungen, Alarmen und Zeitzonen. Reparierte Dateien werden vor dem Download erneut geprüft.</li>
+                        <li>Entwürfe: Automatische lokale Speicherung mit Wiederherstellung und Löschfunktion sowie Hinweisen bei Speicherproblemen.</li>
+                        <li>Export/Import: Korrektes Wiederholungsende, unveränderte UTC- und Floating-Zeiten, korrekte Ganztags-Enddaten und Unterstützung gefalteter Inhaltszeilen.</li>
+                        <li>Tests: Zusätzliche Unit-Tests und Browser-Tests unter Chromium und WebKit, jeweils als Desktop und mobil, auch in GitHub Actions.</li>
+                    </ul>
+                    <hr>
 	                    <h6 class="fw-bold">Version 2.15 (2026-10-17)</h6>
 	                    <ul>
 	                        <li>Sicherheitsupdate (2026-10-23): XSS-Schutz, sichere Feedback-Mail-Header, Versand- und Dateigrößenlimits sowie verschärfte Skript-Richtlinien und Sicherheitstests.</li>

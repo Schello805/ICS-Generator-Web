@@ -1,10 +1,10 @@
 /**
  * Service Worker für ICS Tools
- * Version: 2.15.0
+ * Version: 2.16.0
  * Ermöglicht vollständige Offline-Nutzung (PWA)
  */
 
-const CACHE_NAME = 'ics-tools-v2.15-drafts-validation-1';
+const CACHE_NAME = 'ics-tools-v2.16';
 
 // Liste aller Kernressourcen für die Offline-Funktionalität
 const PRECACHE_ASSETS = [
