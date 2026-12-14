@@ -10,5 +10,8 @@ RewriteRule ^index\.html$ / [R=301,L]
 Header always set X-Content-Type-Options "nosniff"
 Header always set X-Frame-Options "DENY"
 Header always set Referrer-Policy "strict-origin-when-cross-origin"
+<FilesMatch "\.(html|js)$">
+Header always set Cache-Control "no-cache"
+</FilesMatch>
 </IfModule>
 

@@ -100,6 +100,7 @@ Damit das Feedback-Formular Emails versenden kann, werden auf dem Server benöti
 ## Changelog
 
 ### Version 2.16 (2026-12-13)
+- Cache-Korrektur (2026-12-14): Header/Footer und HTML werden vor der Anzeige beim Server revalidiert; Service-Worker-Updates umgehen den HTTP-Cache. Offline-Fallback und lokale Entwürfe bleiben erhalten.
 - Validator: Komponentenstruktur, Pflichtfelder, Datum/Zeit, RRULE, VALARM und VTIMEZONE werden genauer geprüft. Automatische Reparatur exportiert erst nach erfolgreicher erneuter Prüfung.
 - Generator: Lokale Entwürfe mit Wiederherstellung, Löschfunktion und Hinweisen bei Speicherproblemen.
 - Export/Import: Wiederholungsende erhält den passenden DATE-/DATE-TIME-/UTC-Typ. UTC- und Floating-Zeiten sowie exklusive Ganztags-Enddaten bleiben beim Wiederimport korrekt erhalten; gefaltete Inhaltszeilen werden unterstützt.

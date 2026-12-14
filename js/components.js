@@ -47,7 +47,7 @@ async function loadComponent(elementId, path) {
         if (window.location && window.location.protocol === 'file:') {
             throw new Error(`[ICS Tools] HTTP error! status: 0 for ${path}`);
         }
-        const response = await fetch(path);
+        const response = await fetch(path, { cache: 'no-cache' });
         if (!response.ok) {
             throw new Error(`[ICS Tools] HTTP error! status: ${response.status} for ${path}`);
         }
@@ -216,7 +216,7 @@ try {
 // Service Worker Registrierung für PWA / Offline-Fähigkeit
 if ('serviceWorker' in navigator && (window.location.protocol === 'http:' || window.location.protocol === 'https:')) {
     window.addEventListener('load', () => {
-        navigator.serviceWorker.register('./sw.js')
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
             .then((registration) => {
                 console.info('[ICS Tools] Service Worker erfolgreich registriert:', registration.scope);
             })

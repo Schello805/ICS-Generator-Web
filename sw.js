@@ -4,7 +4,7 @@
  * Ermöglicht vollständige Offline-Nutzung (PWA)
  */
 
-const CACHE_NAME = 'ics-tools-v2.16';
+const CACHE_NAME = 'ics-tools-v2.16-refresh-1';
 
 // Liste aller Kernressourcen für die Offline-Funktionalität
 const PRECACHE_ASSETS = [
@@ -94,7 +94,7 @@ self.addEventListener('fetch', (event) => {
 
     if (isHtmlOrComponent) {
         event.respondWith(
-            fetch(request)
+            fetch(request, { cache: 'no-cache' })
                 .then((networkResponse) => {
                     if (networkResponse && networkResponse.status === 200) {
                         const copy = networkResponse.clone();
